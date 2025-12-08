@@ -1,53 +1,28 @@
-# ========== SETTINGS ==========
-$OMPThemeSource = "$PSScriptRoot\mytheme.omp.json"
-$ProfilePath = $PROFILE
-$ProfileFolder = Split-Path $ProfilePath
+Write-Host "Setting up portable PowerShell + Windows Terminal..." -ForegroundColor Cyan
 
-# ========== INSTALL MODULES ==========
-Write-Host "Installing required modules..." -ForegroundColor Cyan
+$RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# Install PSReadLine
-try {
-    Install-Module PSReadLine -Scope CurrentUser -Force -ErrorAction Stop
-    Write-Host "PSReadLine installed!"
-}
-catch { Write-Host "PSReadLine already installed!" }
+# --- PowerShell Profile ---
+$SourceProfile = Join-Path $RepoRoot "profile.ps1"
+$TargetProfile = $PROFILE
+$TargetFolder = Split-Path $TargetProfile
 
-# Install Oh My Posh
-try {
-    winget install JanDeDobbeleer.OhMyPosh -s winget
-}
-catch { Write-Host "Oh My Posh already installed!" }
-
-# ========== COPY THEME ==========
-Write-Host "Preparing theme..." -ForegroundColor Cyan
-if (!(Test-Path $ProfileFolder)) {
-    New-Item -ItemType Directory -Path $ProfileFolder -Force | Out-Null
+if (!(Test-Path $TargetFolder)) {
+    New-Item -ItemType Directory -Path $TargetFolder -Force | Out-Null
 }
 
-$ThemeTarget = "$ProfileFolder\mytheme.omp.json"
-Copy-Item $OMPThemeSource $ThemeTarget -Force
+Copy-Item $SourceProfile $TargetProfile -Force
+Write-Host "PowerShell profile installed." -ForegroundColor Green
 
-Write-Host "Theme copied to: $ThemeTarget" -ForegroundColor Green
+# --- Windows Terminal Settings ---
+$SourceWT = Join-Path $RepoRoot "wt/settings.json"
+$WTFolder = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"
 
-# ========== UPDATE PROFILE ==========
-Write-Host "Updating PowerShell profile..." -ForegroundColor Cyan
-
-$OMPLine = "oh-my-posh init pwsh --config `"$ThemeTarget`" | Invoke-Expression"
-
-# Create profile if missing
-if (!(Test-Path $ProfilePath)) {
-    New-Item -ItemType File -Path $ProfilePath -Force | Out-Null
+if (!(Test-Path $WTFolder)) {
+    Write-Host "Windows Terminal not installed or path missing." -ForegroundColor Yellow
+} else {
+    Copy-Item $SourceWT "$WTFolder/settings.json" -Force
+    Write-Host "Windows Terminal settings installed." -ForegroundColor Green
 }
 
-# Check if already exists
-$ProfileContent = Get-Content $ProfilePath -Raw
-if ($ProfileContent -notmatch "oh-my-posh init pwsh") {
-    Add-Content -Path $ProfilePath -Value "`n$OMPLine"
-    Write-Host "Oh-My-Posh init added to profile." -ForegroundColor Green
-}
-else {
-    Write-Host "Oh-My-Posh init already exists in profile." -ForegroundColor Yellow
-}
-
-Write-Host "`nDONE! Restart PowerShell to apply." -ForegroundColor Magenta
+Write-Host "Portable setup complete! Restart PowerShell + Windows Terminal." -ForegroundColor Magenta
